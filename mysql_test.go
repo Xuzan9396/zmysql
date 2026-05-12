@@ -5,10 +5,18 @@ import (
 	"fmt"
 	"github.com/Xuzan9396/zmysql"
 	"log"
+	"math/rand"
 	"testing"
 	"time"
 )
 
+//	go test -list=".*" . 查询所有测试函数
+//	go test -run="TestQuery" . 运行指定测试函数
+//	go test -run="TestQuery" -v . 运行指定测试函数并显示详细信息
+//
+// 运行所有test函数
+//
+//	go test -v . 运行所有测试函数并显示详细信息
 type MyTime struct {
 	time.Time
 }
@@ -42,6 +50,25 @@ type CityInfo struct {
 	Longitude  float64 `db:"longitude"`
 	WikiDataId string  `db:"wikiDataId"`
 	CreatedAt  MyTime  `json:"create_at" db:"created_at"`
+}
+
+// CityTest 对应cities_test表的结构体
+type CityTest struct {
+	ID          uint    `json:"id" db:"id"`
+	Name        string  `json:"name" db:"name"`
+	StateID     uint    `json:"state_id" db:"state_id"`
+	StateCode   string  `json:"state_code" db:"state_code"`
+	CountryID   uint    `json:"country_id" db:"country_id"`
+	CountryCode string  `json:"country_code" db:"country_code"`
+	Latitude    float64 `json:"latitude" db:"latitude"`
+	Longitude   float64 `json:"longitude" db:"longitude"`
+	Flag        int     `json:"flag" db:"flag"`
+	WikiDataID  string  `json:"wikiDataId" db:"wikiDataId"`
+}
+
+// LastIDResult 用于接收last_id结果的结构体
+type LastIDResult struct {
+	LastID int64 `json:"last_id" db:"last_id"`
 }
 
 func TestQuery(t *testing.T) {
@@ -427,5 +454,75 @@ func TestFirstColProcString(t *testing.T) {
 		t.Logf("存储过程不存在或执行失败: %v", err)
 	} else {
 		t.Logf("存储过程空字符串测试 - name: '%s', hasData: %t", name, hasData)
+	}
+}
+
+// generateRandomCityData 生成随机城市数据用于性能测试
+func generateRandomCityData() (string, uint, string, uint, string, float64, float64, string) {
+	timestamp := time.Now().UnixNano()
+	name := fmt.Sprintf("BenchCity_%d", timestamp%100000) // 限制名称长度
+	stateID := uint(rand.Intn(100) + 1)
+	stateCode := fmt.Sprintf("S%d", stateID%100) // 确保不会太长
+	countryID := uint(rand.Intn(50) + 1)
+	countryCode := fmt.Sprintf("C%d", countryID)[0:2]  // 确保只有2个字符
+	latitude := rand.Float64()*180 - 90                // -90 to 90
+	longitude := rand.Float64()*360 - 180              // -180 to 180
+	wikiDataID := fmt.Sprintf("Q%d", timestamp%100000) // 限制长度
+
+	return name, stateID, stateCode, countryID, countryCode, latitude, longitude, wikiDataID
+}
+
+// Benchmark_StoredProcInsert 测试使用存储过程插入数据的性能
+func Benchmark_StoredProcInsert(b *testing.B) {
+	err := zmysql.Conn("root", "123456", "127.0.0.1:3326", "weather")
+	if err != nil {
+		b.Fatalf("failed to create MySQL client: %v", err)
+	}
+	defer zmysql.Close()
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		name, stateID, stateCode, countryID, countryCode, latitude, longitude, wikiDataID := generateRandomCityData()
+
+		insertSQL := fmt.Sprintf(`INSERT INTO cities_test (name, state_id, state_code, country_id, country_code, latitude, longitude, flag, wikiDataId) 
+			VALUES ('%s', %d, '%s', %d, '%s', %f, %f, 1, '%s')`,
+			name, stateID, stateCode, countryID, countryCode, latitude, longitude, wikiDataID)
+
+		// 使用存储过程执行插入并获取last_id
+		resBytes, err := zmysql.ExecProcByte("Proc_Select_set_all_sql_last_id", zmysql.HAS_LIST, insertSQL)
+		if err != nil {
+			b.Errorf("Call Proc_Select_set_all_sql_last_id error: %v", err)
+			return
+		}
+
+		var results []LastIDResult
+		err = json.Unmarshal(resBytes, &results)
+		if err != nil {
+			b.Errorf("json.Unmarshal error: %v", err)
+			return
+		}
+	}
+}
+
+// Benchmark_ZmysqlExecFindLastId 测试zmysql.ExecFindLastId方法的性能
+func Benchmark_ZmysqlExecFindLastId(b *testing.B) {
+	err := zmysql.Conn("root", "123456", "127.0.0.1:3326", "weather")
+	if err != nil {
+		b.Fatalf("failed to create MySQL client: %v", err)
+	}
+	defer zmysql.Close()
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		name, stateID, stateCode, countryID, countryCode, latitude, longitude, wikiDataID := generateRandomCityData()
+
+		insertSQL := `INSERT INTO cities_test (name, state_id, state_code, country_id, country_code, latitude, longitude, flag, wikiDataId) 
+			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
+
+		_, err := zmysql.ExecFindLastId(insertSQL, name, stateID, stateCode, countryID, countryCode, latitude, longitude, wikiDataID)
+		if err != nil {
+			b.Errorf("ExecFindLastId error: %v", err)
+			return
+		}
 	}
 }

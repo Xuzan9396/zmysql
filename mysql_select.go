@@ -7,7 +7,7 @@ func Find(dest any, query string, args ...any) error {
 	return mysql_client.Find(dest, query, args...)
 }
 
-// FindProc 执行存储过程并将结果映射到结构体中 列表查询
+// 执行存储过程并将结果映射到结构体中 列表查询
 func FindProc(dest any, procName string, args ...any) error {
 	return mysql_client.FindProc(dest, procName, args...)
 }

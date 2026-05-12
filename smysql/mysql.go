@@ -873,7 +873,6 @@ func firstColAny[T int64 | string](client *MySQLClient, query string, args ...an
 	return zero, false, nil
 }
 
-
 // firstColProcAny 执行存储过程并将单个字段值映射到泛型类型 - 包级泛型函数
 func firstColProcAny[T int64 | string](client *MySQLClient, procName string, args ...any) (T, bool, error) {
 	client.debugLog(procName, args...)
@@ -939,7 +938,6 @@ func firstColProcAny[T int64 | string](client *MySQLClient, procName string, arg
 	var zero T
 	return zero, false, nil
 }
-
 
 // findArray 执行查询并返回指定字段的泛型数组 - 包级泛型函数
 func findArray[T int64 | string](client *MySQLClient, fieldName string, query string, args ...any) ([]T, error) {
@@ -1025,7 +1023,6 @@ func findArray[T int64 | string](client *MySQLClient, fieldName string, query st
 
 	return results, nil
 }
-
 
 // findProcArray 执行存储过程并返回指定字段的泛型数组 - 包级泛型函数
 func findProcArray[T int64 | string](client *MySQLClient, fieldName string, procName string, args ...any) ([]T, error) {
@@ -1114,7 +1111,6 @@ func findProcArray[T int64 | string](client *MySQLClient, fieldName string, proc
 
 	return results, nil
 }
-
 
 // FindArrayInt64 执行查询并返回指定字段的int64数组
 func (client *MySQLClient) FindArrayInt64(fieldName string, query string, args ...any) ([]int64, error) {
@@ -1307,7 +1303,6 @@ func findMap[T comparable, Y any](client *MySQLClient, keyField string, valueFie
 
 	return result, nil
 }
-
 
 // findProcMap 执行存储过程并返回map[T]Y，支持泛型键值类型 - 包级泛型函数
 // keyField: 键字段名，不能为空
