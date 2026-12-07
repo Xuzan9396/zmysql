@@ -2,16 +2,27 @@ package zmysql
 
 import (
 	"fmt"
-	"github.com/Xuzan9396/zmysql/smysql"
+	"log"
 	"time"
+
+	"github.com/Xuzan9396/zmysql/smysql"
 	//_ "github.com/go-sql-driver/mysql"
 	// 引入 MySQL 驱动
 )
 
 var mysql_client *smysql.MySQLClient
 
-// Conn 创建并初始化一个新的 MySQL 客户端
+// Conn 创建并初始化全局MySQL客户端；为兼容旧程序，连接失败继续保持直接终止进程的历史语义。
 func Conn(username, password, addr, dbName string, opts ...func(*smysql.MySQLClient)) error {
+	if err := ConnWithError(username, password, addr, dbName, opts...); err != nil {
+		log.Fatalf("数据库连接失败:%v", err)
+		return err
+	}
+	return nil
+}
+
+// ConnWithError 创建并初始化全局MySQL客户端，并把连接失败交给调用方显式处理。
+func ConnWithError(username, password, addr, dbName string, opts ...func(*smysql.MySQLClient)) error {
 	client, err := smysql.Conn(username, password, addr, dbName, opts...)
 	if err != nil {
 		return err

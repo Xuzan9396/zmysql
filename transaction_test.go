@@ -89,14 +89,15 @@ func TestTransactionCommitRollbackAndPanic(t *testing.T) {
 		t.Fatalf("返回error后事务未回滚: count=%d", count)
 	}
 
+	panicErr := errors.New("模拟事务panic")
 	err = client.Transaction(context.Background(), func(tx *smysql.Tx) error {
 		if _, execErr := tx.Exec("INSERT INTO "+transactionTestTable+"(id,note) VALUES(?,?)", 3, "panic"); execErr != nil {
 			return execErr
 		}
-		panic("模拟事务panic")
+		panic(panicErr)
 	})
-	if err == nil || !strings.Contains(err.Error(), "模拟事务panic") {
-		t.Fatalf("事务panic未转换为包含原值的error: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "模拟事务panic") || !errors.Is(err, panicErr) {
+		t.Fatalf("事务panic未转换为保留错误链的error: %v", err)
 	}
 	if count := rowCount(t, client, 3); count != 0 {
 		t.Fatalf("panic后事务未回滚: count=%d", count)

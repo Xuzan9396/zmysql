@@ -3,6 +3,7 @@
 ZMySQL 是一个简单易用的 Go MySQL 客户端库，提供类似 ORM 的查询/映射能力，支持普通 SQL 与存储过程，并提供：
 
 - **全局客户端模式**（`zmysql` 包）：进程内单例，所有方法直接以包级函数形式暴露。
+- **显式连接错误模式**：新服务可使用`ConnWithError`自行记录错误和决定退出方式。
 - **实例客户端模式**（`zmysql/smysql` 子包）：返回 `*MySQLClient`，可同时持有多个连接池实例。
 
 两种模式底层共用 `smysql.MySQLClient`，所有 API 一一对应。
@@ -111,11 +112,14 @@ func main() {
 
 ## 连接配置
 
-`Conn` 签名：
+连接签名：
 
 ```go
-// 全局
+// 全局兼容模式：连接失败保持历史行为并终止进程
 func zmysql.Conn(username, password, addr, dbName string, opts ...func(*smysql.MySQLClient)) error
+
+// 全局显式错误模式：连接失败返回error，由调用方决定是否退出
+func zmysql.ConnWithError(username, password, addr, dbName string, opts ...func(*smysql.MySQLClient)) error
 
 // 实例
 func smysql.Conn(username, password, addr, dbName string, opts ...func(*smysql.MySQLClient)) (*smysql.MySQLClient, error)

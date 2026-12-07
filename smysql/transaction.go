@@ -34,10 +34,19 @@ func (client *MySQLClient) Transaction(ctx context.Context, callback func(*Tx) e
 
 	defer func() {
 		if panicValue := recover(); panicValue != nil {
-			// panic场景必须先回滚再转换为error，否则调用方恢复执行后可能留下半提交数据。
+			// panic场景必须先回滚再转换为error；panic本身是error时保留错误链，方便业务继续errors.Is/As排障。
 			rollbackErr := sqlTx.Rollback()
+			panicErr, isError := panicValue.(error)
 			if rollbackErr != nil && rollbackErr != sql.ErrTxDone {
-				err = fmt.Errorf("zmysql事务回调panic: %v；回滚失败: %w", panicValue, rollbackErr)
+				if isError {
+					err = fmt.Errorf("zmysql事务回调panic: %w；回滚失败: %v", panicErr, rollbackErr)
+				} else {
+					err = fmt.Errorf("zmysql事务回调panic: %v；回滚失败: %w", panicValue, rollbackErr)
+				}
+				return
+			}
+			if isError {
+				err = fmt.Errorf("zmysql事务回调panic: %w", panicErr)
 				return
 			}
 			err = fmt.Errorf("zmysql事务回调panic: %v", panicValue)
