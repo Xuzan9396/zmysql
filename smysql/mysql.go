@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/Xuzan9396/zlog"
-	"log"
 	"net/url"
 	"reflect"
 	"strings"
@@ -65,10 +64,12 @@ func Conn(username, password, addr, dbName string, opts ...func(*MySQLClient)) (
 	db.SetMaxOpenConns(client.maxOpenConns)
 	db.SetMaxIdleConns(client.maxIdleConns)
 
-	// 检查数据库连接
-	err = db.Ping()
-	if err != nil {
-		log.Fatalf("数据库连接失败ping:%v", err)
+	// 连接探测失败必须返回给业务层处理，库内部直接Fatal会让调用方无法补充服务名称和环境等排障上下文。
+	if err = db.Ping(); err != nil {
+		if closeErr := db.Close(); closeErr != nil {
+			return nil, fmt.Errorf("数据库连接ping失败: %w；关闭失败: %v", err, closeErr)
+		}
+		return nil, fmt.Errorf("数据库连接ping失败: %w", err)
 	}
 	client.DB = db
 

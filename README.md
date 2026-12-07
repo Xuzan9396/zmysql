@@ -19,6 +19,7 @@ ZMySQL 是一个简单易用的 Go MySQL 客户端库，提供类似 ORM 的查�
 - 📦 **JSON 结果**：`ExecByte`/`ExecProcByte` 直接返回 `[]byte` JSON
 - 🔧 **连接池**：默认 100/50/4h，可通过 `With*` 选项覆盖
 - 🐛 **调试模式**：`WithDebug()` 通过 `zlog` 打印 SQL 与参数
+- 🔒 **回调式事务**：成功自动提交，error或panic自动回滚，支持全局与实例客户端
 
 ---
 
@@ -210,6 +211,26 @@ m2, err := smysql.FindProcMap[int64, User](client,  "id", "",     "Proc_GetUsers
 ```
 
 非泛型方法则直接作为 `*MySQLClient` 的成员方法调用，例如 `client.Find(...)`、`client.FirstColInt64(...)`、`client.ExecFindLastId(...)`，签名与 `zmysql.*` 全局函数完全一致。
+
+---
+
+## 回调式事务
+
+全局客户端和实例客户端都支持回调式事务。回调返回 `nil` 时自动提交；返回 `error` 时自动回滚；发生 `panic` 时先回滚，再将 panic 值转换为 error 返回。
+
+```go
+err := zmysql.Transaction(context.Background(), func(tx *zmysql.Tx) error {
+    if _, err := tx.Exec("UPDATE accounts SET balance=balance-? WHERE id=?", 10, 1); err != nil {
+        return err
+    }
+    if _, err := tx.Exec("UPDATE accounts SET balance=balance+? WHERE id=?", 10, 2); err != nil {
+        return err
+    }
+    return nil
+})
+```
+
+实例模式使用 `client.Transaction(ctx, func(tx *smysql.Tx) error { ... })`。事务对象提供 `Exec`、`Find`、`First`、`FirstCol` 及对应存储过程方法。不要在回调中手工提交或回滚，事务边界由库统一管理。
 
 ---
 

@@ -1,6 +1,7 @@
 package zmysql
 
 import (
+	"fmt"
 	"github.com/Xuzan9396/zmysql/smysql"
 	"time"
 	//_ "github.com/go-sql-driver/mysql"
@@ -46,5 +47,12 @@ func WithDebug() func(*smysql.MySQLClient) {
 
 // Close 关闭数据库连接
 func Close() error {
-	return mysql_client.Close()
+	if mysql_client == nil {
+		return fmt.Errorf("zmysql全局客户端未初始化")
+	}
+	err := mysql_client.Close()
+	if err == nil {
+		mysql_client = nil
+	}
+	return err
 }
